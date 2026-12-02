@@ -59,6 +59,13 @@ main > .section.hero-container > .hero-wrapper {
   aspect-ratio: var(--hero-panel-image-aspect-ratio);
 }
 
+/* Dynamic Media smart crops already have the framing for each breakpoint: keep their ratio
+   (from the width/height of the active source) */
+.hero.panel > .hero-media picture[data-smartcrop] img {
+  height: auto;
+  aspect-ratio: auto;
+}
+
 .hero.panel > .hero-content > div {
   display: flex;
   flex-direction: column;
@@ -117,7 +124,8 @@ main > .section.hero-container > .hero-wrapper {
   /* the cell, picture and image all fill the block, whatever the image's own proportions */
   .hero.panel > .hero-media > div,
   .hero.panel > .hero-media picture,
-  .hero.panel > .hero-media img {
+  .hero.panel > .hero-media img,
+  .hero.panel > .hero-media picture[data-smartcrop] img {
     height: 100%;
   }
 

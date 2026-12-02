@@ -469,11 +469,15 @@ export function isDynamicMediaUrl(url) {
 
 /**
  * Builds a responsive <picture> for a Dynamic Media asset. Dynamic Media renders each
- * rendition server-side: the format comes from the file extension, size from `width`.
+ * rendition server-side: the format comes from the file extension, size from `width`,
+ * and `smartcrop` selects a smart crop defined on the asset in AEM Assets. A breakpoint's
+ * `size` ([width, height]) is the rendition's pixel size, so the browser reserves its
+ * aspect ratio while it loads.
  * @param {string} src Dynamic Media delivery URL
  * @param {string} [alt] image alt text
  * @param {boolean} [eager] load eagerly (LCP image)
- * @param {Array<{media?: string, width: string}>} [breakpoints]
+ * @param {Array<{media?: string, width?: string, smartcrop?: string, size?: number[]}>}
+ *   [breakpoints] widest first; the last entry (no `media`) is the fallback
  * @returns {HTMLPictureElement}
  */
 export function createDynamicMediaPicture(src, alt = '', eager = false, breakpoints = [
@@ -484,7 +488,17 @@ export function createDynamicMediaPicture(src, alt = '', eager = false, breakpoi
   const [assetPath] = url.pathname.match(DM_ASSET_PATH);
   const fileName = url.pathname.split('/as/')[1] || 'image.jpg';
   const seoName = fileName.replace(DM_IMAGE_EXT, '') || 'image';
-  const rendition = (format, width) => `${url.origin}${assetPath}/as/${seoName}.${format}?width=${width}&quality=85`;
+  const rendition = (format, br) => {
+    const params = new URLSearchParams();
+    if (br.smartcrop) params.set('smartcrop', br.smartcrop);
+    if (br.width) params.set('width', br.width);
+    params.set('quality', '85');
+    return `${url.origin}${assetPath}/as/${seoName}.${format}?${params}`;
+  };
+  const setSize = (el, br) => {
+    if (!br.size) return;
+    [el.width, el.height] = br.size;
+  };
 
   const picture = document.createElement('picture');
   picture.dataset.dm = 'true';
@@ -493,18 +507,22 @@ export function createDynamicMediaPicture(src, alt = '', eager = false, breakpoi
       const source = document.createElement('source');
       if (br.media) source.media = br.media;
       source.type = `image/${format}`;
-      source.srcset = rendition(format, br.width);
+      source.srcset = rendition(format, br);
+      setSize(source, br);
       picture.append(source);
     });
   });
   breakpoints.filter((br) => br.media).forEach((br) => {
     const source = document.createElement('source');
     source.media = br.media;
-    source.srcset = rendition('jpg', br.width);
+    source.srcset = rendition('jpg', br);
+    setSize(source, br);
     picture.append(source);
   });
+  const fallback = breakpoints[breakpoints.length - 1];
   const img = document.createElement('img');
-  img.src = rendition('jpg', breakpoints[breakpoints.length - 1].width);
+  img.src = rendition('jpg', fallback);
+  setSize(img, fallback);
   img.alt = alt;
   img.loading = eager ? 'eager' : 'lazy';
   picture.append(img);
